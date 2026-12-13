@@ -1,26 +1,34 @@
 (() => {
-  const arabic = (n, units) => n < 2 ? units[0] : n === 2 ? units[1] : `${n} ${n <= 10 ? units[2] : units[3]}`;
-  const aUnits = [['دقيقة','دقيقتين','دقائق','دقيقة'],['ساعة','ساعتين','ساعات','ساعة'],['يوم','يومين','أيام','يوماً']];
-  const eUnits = ['minute','hour','day'];
-  const formatDay = (date, en) => new Intl.DateTimeFormat(en ? 'en-GB' : 'ar-SA-u-ca-gregory', {timeZone:'Asia/Riyadh',day:'numeric',month:'short',year:'numeric'}).format(date);
-  function update() {
-    const now = Date.now() / 1000;
-    document.querySelectorAll('.card.job [data-ago]').forEach(el => {
-      const epoch = Number(el.dataset.ago);
-      if (!Number.isFinite(epoch) || epoch <= 0) return;
-      const en = el.dataset.l === 'en' || (!el.dataset.l && document.documentElement.lang.startsWith('en'));
-      const age = Math.max(0, now - epoch);
-      const date = new Date(epoch * 1000);
-      const exactDayOnly = el.dataset.p === 'day' || (!el.dataset.p && epoch % 86400 === 75600);
-      const unit = age < 3600 ? 0 : age < 86400 ? 1 : 2;
-      const n = Math.floor(age / [60,3600,86400][unit]);
-      const relative = en ? `${n} ${eUnits[unit]}${n === 1 ? '' : 's'} ago` : `منذ ${arabic(n,aUnits[unit])}`;
-      const text = exactDayOnly ? `${en ? 'Posted' : 'تاريخ الإعلان:'} ${formatDay(date,en)}` : el.dataset.p === 'h' ? (age < 3600 ? (en ? 'Under an hour ago' : 'منذ أقل من ساعة') : (en ? `About ${relative}` : `حوالي ${relative.replace('منذ ','')} مضت`)) : n < 1 ? (en ? 'Just now' : 'منذ لحظات') : relative;
-      if (el.textContent !== text) el.textContent = text;
-      el.title = en ? 'Date on the original listing' : 'تاريخ نشر الإعلان الأصلي';
-    });
+  'use strict';
+  const cards = [...document.querySelectorAll('[data-site-job]')];
+  if (!cards.length) return;
+  const english = document.documentElement.lang.startsWith('en');
+  const units = english ? ['minute','hour','day'] : [['دقيقة','دقيقتين','دقائق','دقيقة'],['ساعة','ساعتين','ساعات','ساعة'],['يوم','يومين','أيام','يومًا']];
+  const prefix = english ? 'Added to this site: ' : 'أضيف للموقع: ';
+  function age(seconds) {
+    const i = seconds < 3600 ? 0 : seconds < 86400 ? 1 : 2;
+    const n = Math.floor(seconds / [60,3600,86400][i]);
+    if (n < 1) return english ? 'just now' : 'منذ لحظات';
+    if (english) return `${n} ${units[i]}${n === 1 ? '' : 's'} ago`;
+    const u = units[i];
+    return `منذ ${n === 1 ? u[0] : n === 2 ? u[1] : `${n} ${n <= 10 ? u[2] : u[3]}`}`;
   }
-  update();
-  setInterval(update, 60000);
-  document.addEventListener('visibilitychange', update);
+  fetch('/job-site-publication.json', {cache:'no-cache'})
+    .then(r => r.ok ? r.json() : {})
+    .then(dates => {
+      const display = cards.filter(el => Object.hasOwn(dates, el.dataset.siteJob) && Number.isSafeInteger(dates[el.dataset.siteJob]));
+      const zone = new Intl.DateTimeFormat(english ? 'en-GB' : 'ar-SA-u-ca-gregory', {timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short'});
+      for (const el of display) el.title = prefix + zone.format(dates[el.dataset.siteJob] * 1000) + (english ? ' (Riyadh time)' : ' (بتوقيت السعودية)');
+      function update() {
+        const now = Math.floor(Date.now() / 1000);
+        for (const el of display) {
+          const seconds = now - dates[el.dataset.siteJob];
+          if (seconds < 0) continue;
+          const text = prefix + age(seconds);
+          if (el.textContent !== text) el.textContent = text;
+          el.hidden = false;
+        }
+      }
+      update();setInterval(update,60000);document.addEventListener('visibilitychange',update);
+    }).catch(() => {});
 })();
