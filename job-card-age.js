@@ -4,7 +4,6 @@
   if (!cards.length) return;
   const english = document.documentElement.lang.startsWith('en');
   const units = english ? ['minute','hour','day'] : [['دقيقة','دقيقتين','دقائق','دقيقة'],['ساعة','ساعتين','ساعات','ساعة'],['يوم','يومين','أيام','يومًا']];
-  const prefix = english ? 'Added to this site: ' : 'أضيف للموقع: ';
   function age(seconds) {
     const i = seconds < 3600 ? 0 : seconds < 86400 ? 1 : 2;
     const n = Math.floor(seconds / [60,3600,86400][i]);
@@ -18,13 +17,13 @@
     .then(dates => {
       const display = cards.filter(el => Object.hasOwn(dates, el.dataset.siteJob) && Number.isSafeInteger(dates[el.dataset.siteJob]));
       const zone = new Intl.DateTimeFormat(english ? 'en-GB' : 'ar-SA-u-ca-gregory', {timeZone:'Asia/Riyadh',dateStyle:'medium',timeStyle:'short'});
-      for (const el of display) el.title = prefix + zone.format(dates[el.dataset.siteJob] * 1000) + (english ? ' (Riyadh time)' : ' (بتوقيت السعودية)');
+      for (const el of display) el.title = zone.format(dates[el.dataset.siteJob] * 1000) + (english ? ' (Riyadh time)' : ' (بتوقيت السعودية)');
       function update() {
         const now = Math.floor(Date.now() / 1000);
         for (const el of display) {
           const seconds = now - dates[el.dataset.siteJob];
           if (seconds < 0) continue;
-          const text = prefix + age(seconds);
+          const text = age(seconds);
           if (el.textContent !== text) el.textContent = text;
           el.hidden = false;
         }
